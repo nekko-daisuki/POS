@@ -1,0 +1,23 @@
+const assert=require('node:assert/strict');
+const report=require('../public/report.js');const {createRuntime}=require('./gas-runtime.cjs');
+const r=createRuntime();r.seed();const cat=r.ok('bootstrap'),coffee=cat.products.find(x=>x.name==='ブレンド'),cookie=cat.products.find(x=>x.name==='クッキー');
+const paidAt=new Date().toISOString(),day=r.ok('cashStatus').day;
+const a=r.ok('checkout',{requestId:'report-sale-active',paidAt,items:[{quote:coffee.quote,quantity:2},{quote:cookie.quote,quantity:3}]});
+const b=r.ok('checkout',{requestId:'report-sale-cancelled',paidAt,items:[{quote:coffee.quote,quantity:1}]});
+r.ok('cancelSale',{requestId:'report-cancel-test',orderNumber:b.orderNumber,amount:400,reason:'重複',confirmRefund:true});
+const m=r.ok('dashboard',{from:day,to:day}),period={from:day,to:day,fetchedAt:'2026/11/04 03:00:00'};
+assert.deepEqual(report.summary(m).map(x=>x.label),['売上','客数','取引数','客単価','取引単価','販売総数','会計後取消','取消総額']);
+assert.deepEqual(report.summary(m).map(x=>x.value),[1250,2,1,625,1250,5,1,400]);
+assert.equal(m.categories.reduce((sum,x)=>sum+x.quantity,0),5);assert.equal(m.products.reduce((sum,x)=>sum+x.revenue,0),1250);
+const rows=report.rows(m,period);assert(!JSON.stringify(rows).includes('コーヒー'));assert(!JSON.stringify(rows).includes('クッキー'));
+assert(rows.some(x=>x[0]==='開始日'&&x[1]===day));assert(rows.some(x=>x[0]==='取得日時'&&x[1]===period.fetchedAt));
+assert(!JSON.stringify(rows).includes(a.orderNumber));assert(!JSON.stringify(rows).includes(b.orderNumber));
+assert.equal(rows.filter(x=>x[0]==='カテゴリ別').length,0);assert.equal(rows.filter(x=>x[0]==='商品別').length,0);
+assert.equal(rows.slice(-8).length,8);assert.deepEqual(rows.slice(-8).map(x=>x[0]),report.summary(m).map(x=>x.label));
+const csv=report.csv(m,period);assert(csv.startsWith('\ufeff'));assert(csv.includes('\r\n'));assert(csv.includes('"会計後取消","1","件"'));assert(csv.includes('"取消総額","400","円"'));
+const safe=report.csv(m,{...period,fetchedAt:'=SUM(1,2)\n"test"'});assert(safe.includes('"\'=SUM(1,2)\n""test"""'));
+// Reports must work with just an overview, regardless of detail arrays returned by the API.
+assert.deepEqual(report.rows({overview:m.overview},period),rows);
+const empty=r.ok('dashboard',{from:'2099-01-01',to:'2099-01-01'});assert.equal(report.summary(empty).find(x=>x.label==='客単価').value,null);assert.equal(report.summary(empty).find(x=>x.label==='取引単価').value,null);assert(report.csv(empty,{from:'',to:''}).includes('"客単価","","円"'));
+assert.equal(report.summary(empty).find(x=>x.label==='売上').value,0);
+console.log('PASS report: eight measures, cancellation exclusion, no category/product detail, period metadata, no transaction details, CSV escaping/formula protection, empty periods');

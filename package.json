@@ -1,0 +1,13 @@
+{
+  "name": "chienoniwa-pos-v2",
+  "version": "2.14.2",
+  "private": true,
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node tests/backend.test.cjs && node tests/cash.test.cjs && node tests/order.test.cjs && node tests/sales.test.cjs && node tests/report.test.cjs && node tests/discount.test.cjs && node tests/set-discount.test.cjs && node tests/aggregate-adjustments.test.cjs",
+    "test:browser": "node tests/browser.test.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}
