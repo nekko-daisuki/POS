@@ -138,12 +138,12 @@ function cartTotals(){
  const raw=state.cart.reduce((a,x)=>({quantity:a.quantity+x.quantity,originalTotal:a.originalTotal+x.price*x.quantity,guests:a.guests+(x.isDrink?x.quantity:0)}),{quantity:0,originalTotal:0,guests:0});
  const drinks=state.cart.filter(x=>x.setTarget===true&&x.isDrink===true&&x.price>0)
    .reduce((n,x)=>n+x.quantity,0);
- const foods=state.cart.filter(x=>x.setTarget===true&&x.isDrink===false&&x.price>=50)
+ const foods=state.cart.filter(x=>x.setTarget===true&&x.isDrink===false&&x.price>=100)
    .reduce((n,x)=>n+x.quantity,0);
  let remaining=Math.min(drinks,foods);
  const setApplied={};
- state.cart.forEach(x=>{if(x.setTarget===true&&x.isDrink===false&&x.price>=50){const count=Math.min(remaining,x.quantity);if(count)setApplied[x.id]=count;remaining-=count;}});
- const setCount=Math.min(drinks,foods),setDiscount=setCount*50;
+ state.cart.forEach(x=>{if(x.setTarget===true&&x.isDrink===false&&x.price>=100){const count=Math.min(remaining,x.quantity);if(count)setApplied[x.id]=count;remaining-=count;}});
+ const setCount=Math.min(drinks,foods),setDiscount=setCount*100;
  const baseTotal=raw.originalTotal-setDiscount;
  const saved=normalizeAdjustments(state.adjustments);
  // Existing manual discounts remain payment-only: percentage first, fixed amount second.
@@ -162,8 +162,8 @@ function renderCart(){
   const applied=totals.setApplied[item.id]||0,eligibleFood=item.setTarget===true&&item.isDrink===false;
   const name=node('span',{class:'cart-line-name'},[node('span',{text:item.name})]);
   if(eligibleFood)name.append(node('span',{class:'cart-set-badge',text:'セット対象'+(applied>0&&applied<item.quantity?' '+applied+'点':'' )}));
-  const amount=item.price*item.quantity-applied*50;
-  const unit=isLegacyRateKey(item)?'旧割引キーです。−で削除し会計画面で割引きを入力':applied===item.quantity&&applied>0?'セット価格 '+yen(item.price-50)+' / 点':applied>0?'セット '+applied+'点 × '+yen(item.price-50)+' ／ 通常 '+(item.quantity-applied)+'点 × '+yen(item.price):yen(item.price)+' / 点';
+  const amount=item.price*item.quantity-applied*100;
+  const unit=isLegacyRateKey(item)?'旧割引キーです。−で削除し会計画面で割引きを入力':applied===item.quantity&&applied>0?'セット価格 '+yen(item.price-100)+' / 点':applied>0?'セット '+applied+'点 × '+yen(item.price-100)+' ／ 通常 '+(item.quantity-applied)+'点 × '+yen(item.price):yen(item.price)+' / 点';
   list.append(node('div',{class:'cart-line'},[node('div',{class:'cart-line-top'},[name,node('span',{class:'cart-line-price',text:yen(amount)})]),node('div',{class:'cart-line-bottom'},[node('span',{class:'cart-line-unit',text:unit}),controls])]));
  });
  $('#cartQuantity').textContent=totals.quantity+'点'+(totals.setCount?' / セット '+totals.setCount+'組':'' );$('#cartGuests').textContent='ドリンク '+totals.guests+'点';$('#cartTotal').textContent=yen(totals.baseTotal);$('#payButton').disabled=!state.cart.length||totals.baseTotal<0||totals.legacyRateKey||!storageReady;
@@ -336,7 +336,7 @@ function renderProducts(){
 $('#productSearch').addEventListener('input',renderProducts);$('#productCategoryFilter').addEventListener('change',renderProducts);$('#addCategory').addEventListener('click',()=>editCategory());$('#addProduct').addEventListener('click',()=>editProduct());
 function field(label,input){return node('label',{},[document.createTextNode(label),input]);}
 function startEdit(kind,entity){editContext={kind,entity};$('#editError').textContent='';$('#editFields').replaceChildren();$('#editTitle').textContent=(kind==='Category'?'カテゴリ':'商品')+(entity?'を編集':'を追加');}
-function editCategory(category){startEdit('Category',category);$('#editFields').append(field('カテゴリ名',node('input',{id:'editName',required:true,maxLength:80,value:category?.name||''})),field('カテゴリカラー',node('input',{id:'editColor',type:'color',value:category?.color||'#809b85'})),node('label',{class:'checkbox-label'},[node('input',{id:'editIsDrink',type:'checkbox',checked:category?.isDrink||false}),document.createTextNode('ドリンク扱いにする（客数に含める）')]),node('label',{class:'checkbox-label'},[node('input',{id:'editSetTarget',type:'checkbox',checked:category?.setTarget||false}),document.createTextNode('セット対象にする')]),node('p',{class:'muted small',text:'セット対象のうち、ドリンク扱いONを飲み物側、OFFをフード側として1品ずつ組み合わせ、フードを50円引きします。'}));dialog('editDialog');}
+function editCategory(category){startEdit('Category',category);$('#editFields').append(field('カテゴリ名',node('input',{id:'editName',required:true,maxLength:80,value:category?.name||''})),field('カテゴリカラー',node('input',{id:'editColor',type:'color',value:category?.color||'#809b85'})),node('label',{class:'checkbox-label'},[node('input',{id:'editIsDrink',type:'checkbox',checked:category?.isDrink||false}),document.createTextNode('ドリンク扱いにする（客数に含める）')]),node('label',{class:'checkbox-label'},[node('input',{id:'editSetTarget',type:'checkbox',checked:category?.setTarget||false}),document.createTextNode('セット対象にする')]),node('p',{class:'muted small',text:'セット対象のうち、ドリンク扱いONを飲み物側、OFFをフード側として1品ずつ組み合わせ、フードを100円引きします。'}));dialog('editDialog');}
 function editProduct(product){if(!state.catalog.categories.length){toast('先にカテゴリを追加してください。',true);return;}startEdit('Product',product);const select=node('select',{id:'editCategory',required:true});state.catalog.categories.forEach(c=>select.append(node('option',{value:c.id,text:c.name})));if(product)select.value=product.categoryId;$('#editFields').append(field('商品名',node('input',{id:'editName',required:true,maxLength:80,value:product?.name||''})),field('カテゴリ',select),field('価格（円）',node('input',{id:'editPrice',type:'number',required:true,step:1,min:-1000000,max:1000000,value:product?String(product.price):''})));dialog('editDialog');}
 $('#editForm').addEventListener('submit',async event=>{event.preventDefault();const button=$('#editSave');button.disabled=true;$('#editError').textContent='';const {kind,entity}=editContext;const payload={name:$('#editName').value,...(entity?{id:entity.id,revision:entity.revision}:{})};if(kind==='Category'){payload.color=$('#editColor').value;payload.isDrink=$('#editIsDrink').checked;payload.setTarget=$('#editSetTarget').checked;}else{payload.categoryId=$('#editCategory').value;payload.price=Number($('#editPrice').value);}
  try{
